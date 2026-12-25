@@ -1,10 +1,10 @@
-# Mario Kart World — MacBook Pro M1 Pro & iPhone 15 Pro
+# Mario Kart World — MacBook Pro M1 Pro & iPhone 15 Pro (A17 Pro)
 
 Fork of [seedds/nxnative](https://github.com/seedds/nxnative) tuned for **one game only: Mario Kart World (v1.8.0, title ID `0400C3F00006E000`)**, on a **MacBook Pro M1 Pro** and an **iPhone 15 Pro (A17 Pro)**.
 
 Nothing from any game is in this repository. You need your own legally dumped copy of the game. This fork is not affiliated with Nintendo, and it is not the official project. For other games, the original docs and support, use the upstream repository (original README: [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md)).
 
-## What this fork changes (branch `opt/mkw-m1pro`)
+## What this fork changes (branch `opt/mkw-m1pro`, which is this fork's default)
 
 One commit on top of upstream `5b42b6d3` (22 files under `dm/`). In plain words:
 
@@ -29,9 +29,22 @@ Use [`mkw-fork/env.iphone15pro.txt`](mkw-fork/env.iphone15pro.txt) as the iPhone
 
 Do not raise `DM_DISPLAY_RES` / use docked mode on the iPhone: the GPU was already using about 26–28 ms of the 33.3 ms budget at 1080p in an earlier log.
 
-## MacBook Pro M1 Pro
+## MacBook Pro M1 Pro: what is optimized
 
-The helper script [`scripts/run_mkw_m1pro.sh`](scripts/run_mkw_m1pro.sh) has Mac profiles (`fluency`, `stability`, `stability-fg`), can write the profile to `env.txt` (`--apply-env`) and can analyze a log (`--analyze`). Run it with `--help`. The profiles' fps results on the Mac have not been measured here.
+Changes in this fork that apply to the Mac (macOS code paths in `dm/gfx/nvn/nvn_mtl.m`, `dm/host/`, `dm/gfx/msl/present.metal`):
+
+- **Memory on 16 GB Macs:** macOS does not always send a memory-pressure signal while swap is still available (upstream issue #3689), so GPU memory could grow past the recommended working set. The Mac now checks the GPU working-set headroom regularly and frees idle uploaded textures before heavy swapping starts.
+- **Fewer long stalls:** routine memory-pressure trims skip the slow full allocation walk (the code comment says it froze the submit thread for about 240 ms mid-race); the walk only runs on critical pressure or with `DM_MEM_CENSUS=1`.
+- **Less CPU per frame:** guest-memory range checks use a lock-free bounding-box test instead of locking and looping over every pool; RomFS path lookups no longer hold the path lock while searching the file index.
+- **Cheaper HDR / present shader:** the tone-mapping math in `present.metal` was simplified (`powr`, `log2`, and one scaling step instead of the ICtCp matrices; the code comment says the result is mathematically the same).
+- **Strict frame cap:** `DM_FPS_STRICT=1` keeps the frame step from going above `DM_FPS_TARGET`, even in movies.
+- **Per-game setting:** `draw_barriers game` was added to this game's profile (`dm/games/0400C3F00006E000/game.tsv`).
+
+**Not measured here:** I did not keep Mac benchmark numbers in this repository, so no Mac fps figure is claimed. Use the log analyzer below on your own run.
+
+### Mac settings
+
+[`mkw-fork/env.macbook-m1pro-60fps.txt`](mkw-fork/env.macbook-m1pro-60fps.txt) is the 60 fps target (same as the script's `fluency` profile). The script [`scripts/run_mkw_m1pro.sh`](scripts/run_mkw_m1pro.sh) has three profiles (`fluency`, `stability`, `stability-fg`) and can write one to `env.txt` (`--apply-env`, with a backup) or analyze a log (`--analyze`: p50/p95 frame and GPU time, memory, shader compiles). Run it with `--help`.
 
 ## Heat
 
